@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>MARZview 2.0</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#000; overflow:hidden; width:100vw; height:100vh; touch-action:none; }
+
+  /* ── HOME ── */
+  #home {
+    position:fixed; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:44px; z-index:100;
+    transition:opacity 0.8s ease;
+  }
+  #home.fade-out { opacity:0; pointer-events:none; }
+  #bgCanvas { position:absolute; inset:0; width:100%; height:100%; z-index:0; }
+
+  .home-overlay {
+    position:absolute; inset:0; z-index:1;
+    background:
+      radial-gradient(ellipse 70% 50% at 50% 44%, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.62) 100%),
+      linear-gradient(to bottom, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.20) 28%, rgba(0,0,0,0.20) 65%, rgba(0,0,0,0.82) 100%);
+  }
+  .scanline-overlay {
+    position:absolute; inset:0; z-index:2;
+    background:repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(200,160,0,0.012) 3px, rgba(200,160,0,0.012) 4px);
+    pointer-events:none;
+  }
+  .title-wrap { display:flex; flex-direction:column; align-items:center; gap:14px; z-index:3; position:relative; }
+
+  @keyframes neonFlicker {
+    0%   { text-shadow:0 0 4px #00ffe6,0 0 10px #00e5cc,0 0 22px #00ccb4,0 0 50px #00a896,0 0 90px #007a6e,3px 3px 0 #004d44,6px 6px 0 #002e28; opacity:1; }
+    3%   { opacity:0.92; }
+    5%   { text-shadow:0 0 2px #00ffe6,0 0 6px #00e5cc,0 0 12px #00ccb4,0 0 28px #00a896,0 0 50px #007a6e,3px 3px 0 #004d44,6px 6px 0 #002e28; opacity:0.88; }
+    6%   { opacity:1; }
+    45%  { text-shadow:0 0 6px #00ffe6,0 0 16px #00e5cc,0 0 34px #00ccb4,0 0 70px #00a896,0 0 110px #007a6e,3px 3px 0 #004d44,6px 6px 0 #002e28; opacity:1; }
+    50%  { opacity:0.95; }
+    52%  { text-shadow:0 0 3px #00ffe6,0 0 8px #00e5cc,0 0 18px #00ccb4,0 0 40px #00a896,0 0 70px #007a6e,3px 3px 0 #004d44,6px 6px 0 #002e28; opacity:0.85; }
+    53%  { opacity:1; }
+    80%  { text-shadow:0 0 5px #00ffe6,0 0 14px #00e5cc,0 0 30px #00ccb4,0 0 62px #00a896,0 0 100px #007a6e,3px 3px 0 #004d44,6px 6px 0 #002e28; }
+    100% { text-shadow:0 0 4px #00ffe6,0 0 10px #00e5cc,0 0 22px #00ccb4,0 0 50px #00a896,0 0 90px #007a6e,3px 3px 0 #004d44,6px 6px 0 #002e28; opacity:1; }
+  }
+  .app-title {
+    font-family:'Press Start 2P',monospace;
+    font-size:clamp(22px,5.5vw,52px);
+    color:#00ffe6; letter-spacing:3px;
+    animation:neonFlicker 4.5s ease-in-out infinite;
+  }
+  .title-tagline {
+    font-family:'Press Start 2P',monospace;
+    font-size:clamp(6px,1.3vw,10px);
+    color:#00d4bb; letter-spacing:3px;
+    text-align:center; text-transform:lowercase;
+    text-shadow:0 0 8px #00b8a0,0 0 18px #007a6e;
+    animation:taglinePulse 4.5s ease-in-out infinite;
+  }
+  @keyframes taglinePulse {
+    0%,100% { opacity:0.85; text-shadow:0 0 8px #00b8a0,0 0 18px #007a6e; }
+    45%     { opacity:1;    text-shadow:0 0 14px #00e5cc,0 0 28px #00a896; }
+    52%     { opacity:0.65; text-shadow:0 0 5px #00b8a0,0 0 10px #007a6e; }
+    53%     { opacity:0.9; }
+  }
+  .title-credit {
+    font-family:'Press Start 2P',monospace;
+    font-size:clamp(5px,1vw,8px); color:#009e8a;
+    letter-spacing:2px; text-transform:lowercase;
+    opacity:0.75; text-shadow:0 0 6px #004d44; margin-top:2px;
+  }
+  .launch-btn {
+    font-family:'Press Start 2P',monospace;
+    font-size:clamp(13px,3vw,20px);
+    color:#fff; background:rgba(0,0,0,0.60);
+    border:2px solid #00e5cc; padding:18px 48px;
+    cursor:pointer; letter-spacing:4px; outline:none;
+    position:relative; transition:all 0.15s ease;
+    box-shadow:0 0 14px rgba(0,229,204,0.55),inset 0 0 14px rgba(0,229,204,0.08),0 6px 24px rgba(0,0,0,0.7);
+    animation:btnBlink 2.8s ease-in-out infinite;
+    z-index:3; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  .launch-btn:hover,.launch-btn:active {
+    background:rgba(0,229,204,0.12);
+    box-shadow:0 0 32px rgba(0,229,204,0.85),inset 0 0 22px rgba(0,229,204,0.20),0 8px 28px rgba(0,0,0,0.8);
+    transform:scale(1.04);
+  }
+  .launch-btn::before,.launch-btn::after {
+    content:''; position:absolute; width:8px; height:8px;
+    border-color:#00e5cc; border-style:solid;
+  }
+  .launch-btn::before { top:-3px; left:-3px; border-width:2px 0 0 2px; }
+  .launch-btn::after  { bottom:-3px; right:-3px; border-width:0 2px 2px 0; }
+  @keyframes btnBlink {
+    0%,100%,60% { opacity:1; } 70% { opacity:0.6; } 80% { opacity:1; }
+  }
+
+  /* ── APP ── */
+  #app { position:fixed; inset:0; display:none; background:#000; }
+  #app.active { display:block; }
+  #videoEl  { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  #glCanvas { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  #edgeSampleCanvas { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+  #mainCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  /* Top control row */
+  #ui {
+    position:absolute; top:16px; left:50%;
+    transform:translateX(-50%);
+    display:flex; gap:5px; z-index:20;
+    align-items:center; flex-wrap:nowrap;
+    justify-content:center;
+    transition:opacity 0.3s ease;
+    pointer-events:auto;
+    max-width:calc(100vw - 110px);
+  }
+  #ui.ui-hidden { opacity:0; pointer-events:none; }
+
+  .pill-btn {
+    font-family:'Press Start 2P',monospace;
+    font-size:7px; color:#00e5cc;
+    background:rgba(0,0,0,0.70);
+    border:1px solid rgba(0,229,204,0.45);
+    padding:8px 9px; cursor:pointer;
+    letter-spacing:1px; border-radius:4px;
+    transition:all 0.15s; white-space:nowrap;
+    display:flex; align-items:center; gap:4px;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .pill-btn:hover,.pill-btn.active-btn {
+    background:rgba(0,229,204,0.13); border-color:#00e5cc;
+    box-shadow:0 0 8px rgba(0,229,204,0.35);
+  }
+  .pill-btn.torch-on {
+    color:#ffe066; border-color:#ffe066;
+    background:rgba(255,224,102,0.09);
+    box-shadow:0 0 10px rgba(255,224,102,0.4);
+  }
+  .pill-btn.mode-active {
+    color:#fff; background:rgba(0,229,204,0.18);
+    border-color:#00ffe6; box-shadow:0 0 10px rgba(0,255,230,0.45);
+  }
+  /* Record button states */
+  .pill-btn.recording {
+    color:#ff4444; border-color:#ff4444;
+    background:rgba(255,60,60,0.12);
+    box-shadow:0 0 10px rgba(255,60,60,0.5);
+    animation:recPulse 1s ease-in-out infinite;
+  }
+  @keyframes recPulse {
+    0%,100% { box-shadow:0 0 10px rgba(255,60,60,0.5); }
+    50%     { box-shadow:0 0 20px rgba(255,60,60,0.9); }
+  }
+  .icon { width:10px; height:10px; display:inline-block; vertical-align:middle; flex-shrink:0; }
+
+  /* ── SLIDERS PANEL ── */
+  #slidersPanel {
+    position:fixed;
+    bottom:62px; left:50%;
+    transform:translateX(-50%);
+    display:flex; flex-direction:column; gap:9px;
+    z-index:25;
+    background:rgba(0,0,0,0.78);
+    border:1px solid rgba(0,229,204,0.28);
+    border-radius:6px;
+    padding:11px 15px;
+    min-width:230px;
+    max-width:calc(100vw - 40px);
+    transition:opacity 0.3s ease;
+  }
+  #slidersPanel.ui-hidden { opacity:0; pointer-events:none; }
+  .slider-row { display:flex; flex-direction:column; gap:4px; }
+  .slider-label {
+    font-family:'Press Start 2P',monospace;
+    font-size:6px; color:#00b8a0;
+    letter-spacing:1px; text-transform:uppercase;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .slider-val { font-family:'Press Start 2P',monospace; font-size:6px; color:#00ffe6; }
+  input[type=range] {
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:4px;
+    background:rgba(0,229,204,0.22);
+    border-radius:2px; outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; appearance:none;
+    width:14px; height:14px; border-radius:50%;
+    background:#00ffe6; box-shadow:0 0 6px #00ffe6; cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width:14px; height:14px; border-radius:50%;
+    background:#00ffe6; box-shadow:0 0 6px #00ffe6;
+    cursor:pointer; border:none;
+  }
+
+  /* FULLSCREEN — fixed bottom-left */
+  #fsBtn {
+    position:fixed; bottom:20px; left:16px;
+    font-family:'Press Start 2P',monospace;
+    font-size:7px; color:#00e5cc;
+    background:rgba(0,0,0,0.75);
+    border:1px solid rgba(0,229,204,0.55);
+    padding:9px 13px; cursor:pointer;
+    letter-spacing:1px; border-radius:4px;
+    z-index:9999; display:flex; align-items:center; gap:6px;
+    transition:opacity 0.3s ease, background 0.15s, box-shadow 0.15s;
+    -webkit-tap-highlight-color:transparent; opacity:1;
+  }
+  #fsBtn:hover,#fsBtn:active { background:rgba(0,229,204,0.15); box-shadow:0 0 12px rgba(0,229,204,0.5); }
+  #fsBtn.fs-active { border-color:#00ffe6; color:#00ffe6; box-shadow:0 0 10px rgba(0,255,230,0.45); }
+  #fsBtn.ui-hidden { opacity:0.35; }
+
+  /* HIDE — fixed top-right */
+  #hideBtn {
+    position:fixed; top:16px; right:14px;
+    font-family:'Press Start 2P',monospace;
+    font-size:7px; color:#00e5cc;
+    background:rgba(0,0,0,0.70);
+    border:1px solid rgba(0,229,204,0.45);
+    padding:8px 10px; cursor:pointer;
+    letter-spacing:1px; border-radius:4px;
+    z-index:9999; opacity:1; transition:opacity 0.3s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #hideBtn.ui-hidden { opacity:0.30; }
+
+  #vuMeter {
+    position:fixed; bottom:20px; left:50%;
+    transform:translateX(-50%);
+    display:flex; gap:3px; z-index:20;
+    transition:opacity 0.3s ease;
+  }
+  #vuMeter.ui-hidden { opacity:0; pointer-events:none; }
+  .vu-bar { width:4px; height:28px; background:rgba(0,229,204,0.15); border-radius:2px; transition:background 0.05s; }
+
+  #statusMsg {
+    position:fixed; bottom:60px; left:50%;
+    transform:translateX(-50%);
+    font-family:'Press Start 2P',monospace;
+    font-size:7px; color:rgba(0,229,204,0.55);
+    white-space:nowrap; z-index:20; pointer-events:none;
+  }
+
+  /* Recording indicator dot */
+  #recIndicator {
+    position:fixed; top:16px; left:50%;
+    transform:translateX(-50%);
+    font-family:'Press Start 2P',monospace;
+    font-size:7px; color:#ff4444;
+    background:rgba(0,0,0,0.7);
+    border:1px solid #ff4444;
+    border-radius:4px; padding:5px 10px;
+    z-index:30; display:none;
+    align-items:center; gap:6px;
+    animation:recPulse 1s ease-in-out infinite;
+  }
+  #recIndicator.active { display:flex; }
+  .rec-dot {
+    width:7px; height:7px; border-radius:50%;
+    background:#ff4444;
+    box-shadow:0 0 6px #ff4444;
+  }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home">
+  <canvas id="bgCanvas"></canvas>
+  <div class="home-overlay"></div>
+  <div class="scanline-overlay"></div>
+  <div class="title-wrap">
+    <div class="app-title">MARZview 2.0</div>
+    <div class="title-tagline">where light and sound meet</div>
+    <div class="title-credit">created by Mario Garcia</div>
+  </div>
+  <button class="launch-btn" id="launchBtn">LAUNCH</button>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <video id="videoEl" autoplay playsinline muted></video>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="edgeSampleCanvas"></canvas>
+  <canvas id="mainCanvas"></canvas>
+
+  <!-- Recording indicator -->
+  <div id="recIndicator">
+    <div class="rec-dot"></div>
+    <span>REC</span>
+  </div>
+
+  <!-- Top control row -->
+  <div id="ui">
+    <button class="pill-btn" id="camToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M20 7h-3l-2-3H9L7 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/>
+        <circle cx="12" cy="13" r="4"/>
+      </svg>FLIP
+    </button>
+    <button class="pill-btn" id="lensCycleBtn">LENS</button>
+    <button class="pill-btn active-btn" id="audioToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+        <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke-linecap="round"/>
+      </svg>MIC ON
+    </button>
+    <button class="pill-btn" id="torchToggle">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 2h6l1 7H8L9 2z"/>
+        <path d="M8 9l1 13h6l1-13"/>
+        <line x1="12" y1="13" x2="12" y2="18" stroke-linecap="round"/>
+      </svg>TORCH
+    </button>
+    <button class="pill-btn" id="recBtn">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="8"/>
+        <circle cx="12" cy="12" r="4" fill="currentColor"/>
+      </svg>REC
+    </button>
+    <button class="pill-btn" id="saveBtn">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>SAVE
+    </button>
+    <button class="pill-btn mode-active" id="m1Btn">M1</button>
+    <button class="pill-btn" id="m2Btn">M2</button>
+    <button class="pill-btn" id="m3Btn">M3</button>
+    <button class="pill-btn" id="m4Btn">M4</button>
+  </div>
+
+  <!-- Sliders panel -->
+  <div id="slidersPanel">
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>MIC SENS</span><span class="slider-val" id="micVal">5</span>
+      </div>
+      <input type="range" id="micSlider" min="1" max="10" step="0.1" value="5">
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>VIS SENS</span><span class="slider-val" id="visVal">5</span>
+      </div>
+      <input type="range" id="visSlider" min="1" max="10" step="0.1" value="5">
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>ZOOM</span><span class="slider-val" id="zoomVal">1.0x</span>
+      </div>
+      <input type="range" id="zoomSlider" min="1" max="5" step="0.1" value="1">
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">
+        <span>FRAME RATE</span><span class="slider-val" id="fpsVal">60</span>
+      </div>
+      <input type="range" id="fpsSlider" min="10" max="60" step="5" value="60">
+    </div>
+  </div>
+
+  <!-- Fullscreen — always visible -->
+  <button id="fsBtn">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" stroke-linecap="round"/>
+    </svg>
+    <span id="fsLabel">FULL</span>
+  </button>
+
+  <!-- Hide — always visible -->
+  <button id="hideBtn">HIDE</button>
+
+  <div id="vuMeter">
+    <div class="vu-bar" id="vb0"></div><div class="vu-bar" id="vb1"></div>
+    <div class="vu-bar" id="vb2"></div><div class="vu-bar" id="vb3"></div>
+    <div class="vu-bar" id="vb4"></div><div class="vu-bar" id="vb5"></div>
+    <div class="vu-bar" id="vb6"></div><div class="vu-bar" id="vb7"></div>
+    <div class="vu-bar" id="vb8"></div><div class="vu-bar" id="vb9"></div>
+    <div class="vu-bar" id="vb10"></div><div class="vu-bar" id="vb11"></div>
+  </div>
+  <div id="statusMsg"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  NEON NIGHT BACKGROUND — Phoenix bird logo centred
+// ══════════════════════════════════════════════════════
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx    = bgCanvas.getContext('2d');
+let   bgAnimId = null;
+
+const bgParts = Array.from({length:28}, () => ({
+  x:Math.random(), y:Math.random()+0.2,
+  vy:-(Math.random()*0.10+0.03)/1000,
+  r:Math.random()*1.6+0.3,
+  hue:Math.random()*360,
+  phase:Math.random()*Math.PI*2,
+}));
+
+function resizeBg() {
+  bgCanvas.width  = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+}
+
+// ── 8-bit Phoenix Bird logo ────────────────────────────
+// Drawn entirely from geometric primitives in a gold/amber
+// pixel palette. The design represents a stylised rising
+// phoenix bird inside a circular badge.
+function drawPhoenixLogo(ctx, cx, cy, radius, t) {
+  ctx.save();
+
+  const r  = radius;
+  const px = r / 48; // one "pixel" unit
+
+  // Drop shadow behind the entire logo
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur  = r * 0.18;
+  ctx.shadowOffsetY = r * 0.06;
+
+  // ── Outer ring ──
+  // Subtle outer dark halo for depth
+  const ringGrad = ctx.createRadialGradient(cx, cy, r*0.70, cx, cy, r*1.02);
+  ringGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  ringGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
+
+  // Thick circular border
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.strokeStyle = '#b8800a';
+  ctx.lineWidth   = px * 5;
+  ctx.shadowColor = '#ffd040';
+  ctx.shadowBlur  = px * 8;
+  ctx.stroke();
+
+  // Inner ring line
+  ctx.beginPath(); ctx.arc(cx, cy, r - px*7, 0, Math.PI*2);
+  ctx.strokeStyle = '#e8a820';
+  ctx.lineWidth   = px * 2;
+  ctx.shadowBlur  = px * 4;
+  ctx.stroke();
+
+  // Circle fill (very dark, semi-transparent)
+  ctx.beginPath(); ctx.arc(cx, cy, r - px*9, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(8,4,0,0.72)';
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.fill();
+
+  // ── 8-bit pixel helper ──
+  function pxRect(dx, dy, w, h, col, glow) {
+    const rx = cx + dx*px, ry = cy + dy*px;
+    ctx.save();
+    ctx.fillStyle   = col;
+    ctx.shadowColor = glow || col;
+    ctx.shadowBlur  = glow ? px*5 : 0;
+    ctx.fillRect(rx - w*px/2, ry - h*px/2, w*px, h*px);
+    ctx.restore();
+  }
+
+  // ── Phoenix body (pixel art blocks) ──
+  // The design: wide wings spread horizontally,
+  // rounded body in centre, pointed tail below,
+  // small head with crest above.
+
+  // TAIL — pixel rows tapering downward
+  const tailCol  = '#c87010';
+  const tailGlow = '#ff9020';
+  pxRect(  0,  18,  3, 3, tailCol,  tailGlow);
+  pxRect( -2,  14,  2, 3, tailCol,  tailGlow);
+  pxRect(  2,  14,  2, 3, tailCol,  tailGlow);
+  pxRect( -4,  10,  2, 2, '#e08018', '#ffaa30');
+  pxRect(  4,  10,  2, 2, '#e08018', '#ffaa30');
+
+  // BODY CORE — central bright gold blocks
+  const bodyCol  = '#f0b030';
+  const bodyGlow = '#ffe060';
+  pxRect( 0,   4,  8, 10, bodyCol,  bodyGlow);
+  pxRect( 0,  -1,  6,  6, '#f8c840', '#ffee80');  // upper chest
+  pxRect( 0,   9,  6,  4, '#d09020', '#e8b040');  // lower belly
+
+  // WING LEFT — spread upward and outward
+  const wingL = '#e09828';
+  const wgL   = '#ffd050';
+  pxRect(-12,  -2,  6, 4, wingL, wgL);
+  pxRect(-18,  -6,  6, 4, wingL, wgL);
+  pxRect(-22, -11,  5, 4, '#c87810', '#ffb830');
+  pxRect(-24, -16,  5, 3, '#c06808', '#ff9818');
+  pxRect(-20, -20,  4, 3, '#a85800', '#e07810');
+  // Wing feather tips
+  pxRect(-26, -19,  3, 3, '#e8a020', wgL);
+  pxRect(-22, -23,  3, 3, '#e8a020', wgL);
+  pxRect(-17, -24,  3, 3, '#e8a020', wgL);
+  pxRect(-11, -22,  3, 3, '#e8a020', wgL);
+
+  // WING RIGHT — mirror
+  const wingR = '#e09828';
+  const wgR   = '#ffd050';
+  pxRect( 12,  -2,  6, 4, wingR, wgR);
+  pxRect( 18,  -6,  6, 4, wingR, wgR);
+  pxRect( 22, -11,  5, 4, '#c87810', '#ffb830');
+  pxRect( 24, -16,  5, 3, '#c06808', '#ff9818');
+  pxRect( 20, -20,  4, 3, '#a85800', '#e07810');
+  pxRect( 26, -19,  3, 3, '#e8a020', wgR);
+  pxRect( 22, -23,  3, 3, '#e8a020', wgR);
+  pxRect( 17, -24,  3, 3, '#e8a020', wgR);
+  pxRect( 11, -22,  3, 3, '#e8a020', wgR);
+
+  // HEAD
+  const headCol  = '#f8c840';
+  const headGlow = '#ffee80';
+  pxRect( 0, -10,  6, 6, headCol, headGlow);
+
+  // BEAK
+  pxRect( 3, -10,  3, 2, '#c07010', '#e09020');
+
+  // EYE
+  pxRect(-1, -11,  2, 2, '#ff4400', '#ff8840');
+
+  // CREST — 3 spiky pixel tufts
+  pxRect(-2, -17,  2, 5, '#ff8800', '#ffcc00');
+  pxRect( 0, -19,  2, 6, '#ffaa00', '#ffee00');
+  pxRect( 2, -17,  2, 5, '#ff8800', '#ffcc00');
+
+  // ── Flame glow at base (rising phoenix effect) ──
+  const flameY  = cy + r * 0.38;
+  const flicker = 0.7 + 0.3 * Math.sin(t * 0.004);
+
+  for (let fi = 0; fi < 5; fi++) {
+    const fx    = cx + (fi - 2) * px * 4;
+    const fh    = (r * 0.22) * (0.6 + 0.4 * Math.sin(t * 0.005 + fi * 1.1)) * flicker;
+    const fGrad = ctx.createLinearGradient(fx, flameY, fx, flameY - fh);
+    fGrad.addColorStop(0, 'rgba(255,100,0,0.00)');
+    fGrad.addColorStop(0.4, `rgba(255,160,0,${0.45 * flicker})`);
+    fGrad.addColorStop(1, `rgba(255,240,80,${0.70 * flicker})`);
+    ctx.save();
+    ctx.fillStyle   = fGrad;
+    ctx.shadowColor = '#ff8800';
+    ctx.shadowBlur  = px * 10;
+    ctx.fillRect(fx - px*2, flameY - fh, px*4, fh);
+    ctx.restore();
+  }
+
+  // ── Animated glow pulse on whole logo ──
+  const pulseAlpha = 0.06 + 0.04 * Math.sin(t * 0.0018);
+  const pulse = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  pulse.addColorStop(0, `rgba(255,180,0,${pulseAlpha * 3})`);
+  pulse.addColorStop(0.5, `rgba(255,140,0,${pulseAlpha})`);
+  pulse.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = pulse;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawBgScene(t) {
+  const W = bgCanvas.width, H = bgCanvas.height;
+  const c = bgCtx;
+  c.clearRect(0,0,W,H);
+
+  // Deep black background
+  c.fillStyle = '#000';
+  c.fillRect(0,0,W,H);
+
+  // Very subtle dark gold radial glow behind logo
+  const glow = c.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.min(W,H)*0.55);
+  glow.addColorStop(0, 'rgba(60,35,0,0.55)');
+  glow.addColorStop(0.5, 'rgba(30,15,0,0.30)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = glow;
+  c.fillRect(0,0,W,H);
+
+  // Phoenix logo — large, centred, slightly dim
+  const logoR = Math.min(W, H) * 0.36;
+  c.save();
+  c.globalAlpha = 0.52;  // dim but glowing
+  drawPhoenixLogo(c, W/2, H/2, logoR, t);
+  c.restore();
+
+  // Floating ambient particles
+  bgParts.forEach(p => {
+    p.y     += p.vy;
+    p.phase += 0.007;
+    if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); p.hue = (p.hue + 40) % 360; }
+    const alpha = 0.12 + 0.45 * Math.abs(Math.sin(p.phase));
+    c.save();
+    c.globalAlpha  = alpha;
+    c.fillStyle    = `hsl(${p.hue},100%,65%)`;
+    c.shadowColor  = `hsl(${p.hue},100%,65%)`;
+    c.shadowBlur   = p.r * 5;
+    c.beginPath(); c.arc(p.x*W, p.y*H, p.r, 0, Math.PI*2); c.fill();
+    c.restore();
+    p.hue = (p.hue + 0.2) % 360;
+  });
+}
+
+function animateBg(t) {
+  bgAnimId = requestAnimationFrame(animateBg);
+  drawBgScene(t);
+}
+window.addEventListener('resize', resizeBg);
+resizeBg();
+requestAnimationFrame(animateBg);
+
+// ══════════════════════════════════════════════════════
+//  APP ENGINE
+// ══════════════════════════════════════════════════════
+const home             = document.getElementById('home');
+const appDiv           = document.getElementById('app');
+const launchBtn        = document.getElementById('launchBtn');
+const videoEl          = document.getElementById('videoEl');
+const glCanvas         = document.getElementById('glCanvas');
+const edgeSampleCanvas = document.getElementById('edgeSampleCanvas');
+const edgeSampleCtx    = edgeSampleCanvas.getContext('2d', {willReadFrequently:true});
+const mainCanvas       = document.getElementById('mainCanvas');
+const ctx2d            = mainCanvas.getContext('2d');
+const camToggle        = document.getElementById('camToggle');
+const lensCycleBtn     = document.getElementById('lensCycleBtn');
+const audioToggle      = document.getElementById('audioToggle');
+const torchToggle      = document.getElementById('torchToggle');
+const recBtn           = document.getElementById('recBtn');
+const saveBtn          = document.getElementById('saveBtn');
+const recIndicator     = document.getElementById('recIndicator');
+const fsBtn            = document.getElementById('fsBtn');
+const fsLabel          = document.getElementById('fsLabel');
+const hideBtn          = document.getElementById('hideBtn');
+const m1Btn            = document.getElementById('m1Btn');
+const m2Btn            = document.getElementById('m2Btn');
+const m3Btn            = document.getElementById('m3Btn');
+const m4Btn            = document.getElementById('m4Btn');
+const statusMsg        = document.getElementById('statusMsg');
+const vuMeter          = document.getElementById('vuMeter');
+const uiDiv            = document.getElementById('ui');
+const slidersPanel     = document.getElementById('slidersPanel');
+const micSlider        = document.getElementById('micSlider');
+const visSlider        = document.getElementById('visSlider');
+const zoomSlider       = document.getElementById('zoomSlider');
+const fpsSlider        = document.getElementById('fpsSlider');
+const micVal           = document.getElementById('micVal');
+const visVal           = document.getElementById('visVal');
+const zoomVal          = document.getElementById('zoomVal');
+const fpsVal           = document.getElementById('fpsVal');
+const vuBars           = Array.from({length:12},(_,i)=>document.getElementById('vb'+i));
+
+// ── State ──────────────────────────────────────────────
+let facingMode     = 'environment';
+let stream         = null;
+let audioCtx       = null;
+let analyser       = null;
+let freqData       = null;
+let micEnabled     = true;
+let torchOn        = false;
+let torchTrack     = null;
+let uiVisible      = true;
+let colorMode      = 1;
+let micSensitivity = 5.0;
+let visSensitivity = 5.0;
+let zoomLevel      = 1.0;
+let targetFPS      = 60;
+let lastFrameTime  = 0;
+
+// Camera enumeration
+let availableCameras = [];
+let cameraIndex      = 0;
+
+// Motion / edge
+const SAMPLE_SCALE = 0.12;
+let   prevLumData  = null;
+let   edgePixelPool = [];
+
+// Trail + dust
+const TRAIL_FRAMES = 12;
+const trailBuffer  = [];
+const dustParts    = [];
+
+// ── Recording state ────────────────────────────────────
+let mediaRecorder   = null;
+let recordedChunks  = [];
+let isRecording     = false;
+
+// ── Slider wiring ──────────────────────────────────────
+micSlider.addEventListener('input', () => {
+  micSensitivity = parseFloat(micSlider.value);
+  micVal.textContent = Math.round(micSensitivity);
+});
+visSlider.addEventListener('input', () => {
+  visSensitivity = parseFloat(visSlider.value);
+  visVal.textContent = Math.round(visSensitivity);
+});
+zoomSlider.addEventListener('input', () => {
+  zoomLevel = parseFloat(zoomSlider.value);
+  zoomVal.textContent = zoomLevel.toFixed(1) + 'x';
+  applyZoom();
+});
+fpsSlider.addEventListener('input', () => {
+  targetFPS = parseInt(fpsSlider.value, 10);
+  fpsVal.textContent = targetFPS;
+});
+
+// ── Canvas resize ──────────────────────────────────────
+function resizeMain() {
+  mainCanvas.width  = window.innerWidth;
+  mainCanvas.height = window.innerHeight;
+}
+resizeMain();
+window.addEventListener('resize', resizeMain);
+
+// ── WebGL setup ───────────────────────────────────────
+const gl = glCanvas.getContext('webgl', {
+  antialias:false, premultipliedAlpha:false, preserveDrawingBuffer:true
+});
+
+const VS = `
+  attribute vec2 a_pos;
+  varying   vec2 v_uv;
+  uniform   bool u_mirror;
+  void main() {
+    float u = a_pos.x * 0.5 + 0.5;
+    if (u_mirror) u = 1.0 - u;
+    v_uv        = vec2(u, 1.0 - (a_pos.y * 0.5 + 0.5));
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+  }
+`;
+
+const FS = `
+  precision mediump float;
+  uniform sampler2D u_tex;
+  uniform vec2      u_res;
+  uniform int       u_mode;
+  uniform float     u_visBoost;
+  varying vec2      v_uv;
+
+  vec3 h2r(float h, float s, float l) {
+    if (s == 0.0) return vec3(l);
+    float q = l < 0.5 ? l*(1.0+s) : l+s-l*s;
+    float p = 2.0*l - q;
+    vec3 c; float t;
+    t=h+1./3.; if(t<0.)t+=1.; if(t>1.)t-=1.;
+    if(t<1./6.)c.r=p+(q-p)*6.*t; else if(t<.5)c.r=q; else if(t<2./3.)c.r=p+(q-p)*(2./3.-t)*6.; else c.r=p;
+    t=h;       if(t<0.)t+=1.; if(t>1.)t-=1.;
+    if(t<1./6.)c.g=p+(q-p)*6.*t; else if(t<.5)c.g=q; else if(t<2./3.)c.g=p+(q-p)*(2./3.-t)*6.; else c.g=p;
+    t=h-1./3.; if(t<0.)t+=1.; if(t>1.)t-=1.;
+    if(t<1./6.)c.b=p+(q-p)*6.*t; else if(t<.5)c.b=q; else if(t<2./3.)c.b=p+(q-p)*(2./3.-t)*6.; else c.b=p;
+    return c;
+  }
+
+  float lm(vec2 uv) {
+    vec3 col = texture2D(u_tex, uv).rgb;
+    return 0.299*col.r + 0.587*col.g + 0.114*col.b;
+  }
+
+  void main() {
+    vec2 px = 1.0 / u_res;
+    float gx =
+      -lm(v_uv+vec2(-px.x,-px.y)) - 2.0*lm(v_uv+vec2(-px.x,0.0)) - lm(v_uv+vec2(-px.x,px.y))
+      +lm(v_uv+vec2( px.x,-px.y)) + 2.0*lm(v_uv+vec2( px.x,0.0)) + lm(v_uv+vec2( px.x,px.y));
+    float gy =
+      -lm(v_uv+vec2(-px.x,-px.y)) - 2.0*lm(v_uv+vec2(0.0,-px.y)) - lm(v_uv+vec2(px.x,-px.y))
+      +lm(v_uv+vec2(-px.x, px.y)) + 2.0*lm(v_uv+vec2(0.0, px.y)) + lm(v_uv+vec2(px.x, px.y));
+    float mag = clamp(sqrt(gx*gx+gy*gy) * 2.2 * u_visBoost, 0.0, 1.0);
+    if (mag < 0.06) { gl_FragColor = vec4(0.0); return; }
+
+    vec3 col;
+    if (u_mode == 1) {
+      float zx=floor(v_uv.x*3.), zy=floor(v_uv.y*2.), z=mod(zy*3.+zx,6.);
+      float a,b;
+      if(z<1.){a=175./360.;b=210./360.;}else if(z<2.){a=270./360.;b=300./360.;}
+      else if(z<3.){a=30./360.;b=60./360.;}else if(z<4.){a=320./360.;b=350./360.;}
+      else if(z<5.){a=120./360.;b=155./360.;}else{a=190./360.;b=220./360.;}
+      col = h2r(a+mod(v_uv.x*37.3+v_uv.y*19.7,b-a), 0.95, 0.5+mag*0.3);
+    } else if (u_mode == 2) {
+      col = h2r(170./360.+mod(v_uv.x*11.+v_uv.y*7.3,30./360.), 1.0, 0.45+mag*0.45);
+    } else if (u_mode == 3) {
+      col = h2r(mod(v_uv.x*8.+v_uv.y*5., 20./360.), 1.0, 0.45+mag*0.45);
+    } else {
+      float zx=floor(v_uv.x*3.), zy=floor(v_uv.y*2.), z=mod(zy*3.+zx,6.);
+      float a,b;
+      if(z<1.){a=175./360.;b=210./360.;}else if(z<2.){a=270./360.;b=300./360.;}
+      else if(z<3.){a=30./360.;b=60./360.;}else if(z<4.){a=320./360.;b=350./360.;}
+      else if(z<5.){a=120./360.;b=155./360.;}else{a=190./360.;b=220./360.;}
+      col = vec3(1.0) - h2r(a+mod(v_uv.x*37.3+v_uv.y*19.7,b-a), 0.95, 0.5+mag*0.3);
+    }
+    gl_FragColor = vec4(col * mag, mag);
+  }
+`;
+
+function mkShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    console.error('Shader error:', gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, mkShader(gl.VERTEX_SHADER,   VS));
+gl.attachShader(prog, mkShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+  console.error('Program link error:', gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const qb = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, qb);
+gl.bufferData(gl.ARRAY_BUFFER,
+  new Float32Array([-1,-1, 1,-1, -1,1, 1,-1, 1,1, -1,1]),
+  gl.STATIC_DRAW);
+const ap = gl.getAttribLocation(prog, 'a_pos');
+gl.enableVertexAttribArray(ap);
+gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+
+const uTex      = gl.getUniformLocation(prog, 'u_tex');
+const uRes      = gl.getUniformLocation(prog, 'u_res');
+const uMode     = gl.getUniformLocation(prog, 'u_mode');
+const uMirror   = gl.getUniformLocation(prog, 'u_mirror');
+const uVisBoost = gl.getUniformLocation(prog, 'u_visBoost');
+
+const vt = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, vt);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.enable(gl.BLEND);
+gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+// ── Camera ─────────────────────────────────────────────
+async function enumerateCameras() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    availableCameras = devices.filter(d => d.kind === 'videoinput');
+  } catch(e) { availableCameras = []; }
+}
+
+async function startCamera(deviceId) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  torchOn = false; torchTrack = null;
+  torchToggle.classList.remove('torch-on');
+
+  const videoConstraints = deviceId
+    ? { deviceId:{exact:deviceId}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:targetFPS} }
+    : { facingMode,                 width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:targetFPS} };
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video:videoConstraints, audio:false });
+    videoEl.srcObject = stream;
+    if (availableCameras.length === 0) await enumerateCameras();
+    const tr = stream.getVideoTracks();
+    if (tr.length > 0) {
+      torchTrack = tr[0];
+      const caps = torchTrack.getCapabilities ? torchTrack.getCapabilities() : {};
+      if (!caps.torch) torchTrack = null;
+    }
+    setStatus('');
+    applyZoom();
+  } catch(e) { setStatus('camera error — check permissions'); }
+}
+
+async function applyZoom() {
+  if (!stream) return;
+  const tr = stream.getVideoTracks();
+  if (!tr.length) return;
+  const track = tr[0];
+  const caps  = track.getCapabilities ? track.getCapabilities() : {};
+  if (caps.zoom) {
+    const min = caps.zoom.min || 1, max = caps.zoom.max || 5;
+    try { await track.applyConstraints({ advanced:[{ zoom: Math.min(max, Math.max(min, zoomLevel)) }] }); } catch(e) {}
+  }
+}
+
+async function toggleTorch() {
+  if (!torchTrack) { setStatus('torch not available'); setTimeout(()=>setStatus(''),2500); return; }
+  torchOn = !torchOn;
+  try {
+    await torchTrack.applyConstraints({ advanced:[{ torch:torchOn }] });
+    torchOn ? torchToggle.classList.add('torch-on') : torchToggle.classList.remove('torch-on');
+  } catch(e) {
+    setStatus('torch unavailable'); setTimeout(()=>setStatus(''),2500);
+    torchOn = false; torchToggle.classList.remove('torch-on');
+  }
+}
+
+async function cycleCamera() {
+  if (availableCameras.length < 2) {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    await startCamera(); return;
+  }
+  cameraIndex = (cameraIndex + 1) % availableCameras.length;
+  await startCamera(availableCameras[cameraIndex].deviceId);
+  setStatus(`CAM ${cameraIndex+1}/${availableCameras.length}`);
+  setTimeout(() => setStatus(''), 2000);
+}
+
+// ══════════════════════════════════════════════════════
+//  RECORDING — captures the mainCanvas as a video file
+//  Strategy:
+//    1. Capture a MediaStream from mainCanvas via
+//       captureStream(). Optionally mix in the mic audio.
+//    2. Feed into MediaRecorder (prefers webm/vp9,
+//       falls back to whatever the browser supports).
+//    3. On stop, collect Blob chunks, build a download URL,
+//       and trigger an <a download> click.
+// ══════════════════════════════════════════════════════
+function getBestMimeType() {
+  const candidates = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm;codecs=vp9',
+    'video/webm;codecs=vp8',
+    'video/webm',
+    'video/mp4',
+  ];
+  for (const m of candidates) {
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return '';
+}
+
+async function startRecording() {
+  if (isRecording) return;
+  recordedChunks = [];
+
+  // Canvas stream at current target FPS
+  let canvasStream;
+  try {
+    canvasStream = mainCanvas.captureStream(targetFPS);
+  } catch(e) {
+    setStatus('captureStream not supported');
+    setTimeout(()=>setStatus(''),3000);
+    return;
+  }
+
+  // Mix mic audio into the recording if active
+  if (micEnabled && audioCtx && analyser) {
+    try {
+      // Re-request mic for a dedicated MediaStreamDestination
+      const destNode = audioCtx.createMediaStreamDestination();
+      analyser.connect(destNode);
+      const audioTracks = destNode.stream.getAudioTracks();
+      audioTracks.forEach(t => canvasStream.addTrack(t));
+    } catch(e) { /* record video-only if audio routing fails */ }
+  }
+
+  const mimeType = getBestMimeType();
+  const options  = mimeType ? { mimeType } : {};
+
+  try {
+    mediaRecorder = new MediaRecorder(canvasStream, options);
+  } catch(e) {
+    setStatus('MediaRecorder error');
+    setTimeout(()=>setStatus(''),3000);
+    return;
+  }
+
+  mediaRecorder.ondataavailable = e => {
+    if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  mediaRecorder.onstop = () => {
+    const ext  = mimeType.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(recordedChunks, { type: mimeType || 'video/webm' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `MARZview_${Date.now()}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    recordedChunks = [];
+    setStatus('saved!');
+    setTimeout(()=>setStatus(''),3000);
+  };
+
+  mediaRecorder.start(100); // collect chunks every 100 ms
+  isRecording = true;
+  recBtn.classList.add('recording');
+  recBtn.innerHTML = `
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/>
+    </svg>STOP`;
+  recIndicator.classList.add('active');
+  setStatus('recording…');
+}
+
+function stopRecording() {
+  if (!isRecording || !mediaRecorder) return;
+  mediaRecorder.stop();
+  isRecording = false;
+  recBtn.classList.remove('recording');
+  recBtn.innerHTML = `
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="8"/>
+      <circle cx="12" cy="12" r="4" fill="currentColor"/>
+    </svg>REC`;
+  recIndicator.classList.remove('active');
+}
+
+// Save snapshot (single frame as PNG)
+function saveSnapshot() {
+  try {
+    const a      = document.createElement('a');
+    a.href     = mainCanvas.toDataURL('image/png');
+    a.download = `MARZview_snap_${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setStatus('snapshot saved!');
+    setTimeout(()=>setStatus(''),3000);
+  } catch(e) {
+    setStatus('save failed — try Chrome');
+    setTimeout(()=>setStatus(''),3000);
+  }
+}
+
+// ── Fullscreen ─────────────────────────────────────────
+let fsFallback = false;
+function currentFsEl() {
+  return document.fullscreenElement || document.webkitFullscreenElement ||
+         document.mozFullScreenElement || document.msFullscreenElement || null;
+}
+async function enterFullscreen() {
+  for (const el of [document.documentElement, appDiv]) {
+    try {
+      if      (el.requestFullscreen)       { await el.requestFullscreen({navigationUI:'hide'}); return; }
+      else if (el.webkitRequestFullscreen) { el.webkitRequestFullscreen(); return; }
+      else if (el.mozRequestFullScreen)    { el.mozRequestFullScreen(); return; }
+      else if (el.msRequestFullscreen)     { el.msRequestFullscreen(); return; }
+    } catch(e) {}
+  }
+  applyFallbackFS(true);
+}
+function exitFullscreen() {
+  if (fsFallback) { applyFallbackFS(false); return; }
+  try {
+    if      (document.exitFullscreen)       document.exitFullscreen();
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    else if (document.mozCancelFullScreen)  document.mozCancelFullScreen();
+    else if (document.msExitFullscreen)     document.msExitFullscreen();
+  } catch(e) {}
+}
+function applyFallbackFS(on) {
+  fsFallback = on;
+  if (on) {
+    document.documentElement.style.cssText = 'overflow:hidden;width:100vw;height:100vh;';
+    document.body.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;overflow:hidden;background:#000;';
+    window.scrollTo(0,1); setTimeout(()=>window.scrollTo(0,1),400);
+  } else {
+    document.documentElement.style.cssText = '';
+    document.body.style.cssText = '';
+  }
+  syncFsButton(); resizeMain();
+}
+function isInFullscreen() { return !!(currentFsEl() || fsFallback); }
+function toggleFullscreen() { isInFullscreen() ? exitFullscreen() : enterFullscreen(); }
+function syncFsButton() {
+  const a = isInFullscreen();
+  fsLabel.textContent = a ? 'EXIT FS' : 'FULL';
+  a ? fsBtn.classList.add('fs-active') : fsBtn.classList.remove('fs-active');
+}
+['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange']
+  .forEach(ev => document.addEventListener(ev, syncFsButton));
+
+// ── Microphone ─────────────────────────────────────────
+async function startMic() {
+  try {
+    const ms = await navigator.mediaDevices.getUserMedia({ audio:true, video:false });
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.50;
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    audioCtx.createMediaStreamSource(ms).connect(analyser);
+  } catch(e) {
+    setStatus('mic unavailable');
+    micEnabled = false; updateMicBtn();
+  }
+}
+
+function updateMicBtn() {
+  const on = micEnabled;
+  audioToggle.innerHTML = `
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
+      <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" stroke-linecap="round"/>
+      ${!on ? '<line x1="2" y1="2" x2="22" y2="22" stroke-linecap="round"/>' : ''}
+    </svg> ${on ? 'MIC ON' : 'MIC OFF'}`;
+  on ? audioToggle.classList.add('active-btn') : audioToggle.classList.remove('active-btn');
+}
+
+function getAudio() {
+  if (!analyser) return { volume:0, bass:0, mid:0, high:0 };
+  analyser.getByteFrequencyData(freqData);
+  const l    = freqData.length;
+  const bass = ba(0,                    Math.floor(l*0.08));
+  const mid  = ba(Math.floor(l*0.08),   Math.floor(l*0.40));
+  const high = ba(Math.floor(l*0.40),   Math.floor(l*0.80));
+  const sf   = 0.4 + (micSensitivity-1) * (2.4/9.0);
+  const vol  = Math.min(1.0, (bass*0.55 + mid*0.30 + high*0.15) / 255 * sf);
+  const step = Math.floor(l / vuBars.length);
+  vuBars.forEach((b,i) => {
+    const v = Math.min(1, (freqData[i*step]/255) * sf);
+    b.style.background = v > 0.05 ? `hsl(${160+i*18},100%,${40+v*40}%)` : 'rgba(0,229,204,0.1)';
+  });
+  return {
+    volume: vol,
+    bass:   Math.min(1, bass/255*sf),
+    mid:    Math.min(1, mid /255*sf),
+    high:   Math.min(1, high/255*sf),
+  };
+}
+function ba(a,b) { let s=0; for(let i=a;i<b;i++) s+=freqData[i]; return s/(b-a); }
+function setStatus(m) { statusMsg.textContent = m; }
+
+// ── Color modes ─────────────────────────────────────────
+const mBtns = [m1Btn,m2Btn,m3Btn,m4Btn];
+function setMode(m) {
+  colorMode = m;
+  mBtns.forEach((b,i) => i+1===m ? b.classList.add('mode-active') : b.classList.remove('mode-active'));
+  trailBuffer.forEach(b => b.close && b.close());
+  trailBuffer.length = 0;
+  prevLumData = null; edgePixelPool = [];
+}
+m1Btn.addEventListener('click', ()=>setMode(1));
+m2Btn.addEventListener('click', ()=>setMode(2));
+m3Btn.addEventListener('click', ()=>setMode(3));
+m4Btn.addEventListener('click', ()=>setMode(4));
+
+// ── Hide UI ─────────────────────────────────────────────
+hideBtn.addEventListener('click', () => {
+  uiVisible = !uiVisible;
+  uiDiv.classList.toggle('ui-hidden',       !uiVisible);
+  vuMeter.classList.toggle('ui-hidden',     !uiVisible);
+  slidersPanel.classList.toggle('ui-hidden',!uiVisible);
+  fsBtn.classList.toggle('ui-hidden',       !uiVisible);
+  hideBtn.classList.toggle('ui-hidden',     !uiVisible);
+  hideBtn.textContent = uiVisible ? 'HIDE' : 'SHOW';
+});
+
+// ── Motion-filtered edge pool ──────────────────────────
+function updateEdgePool(W, H) {
+  if (!glCanvas.width || !glCanvas.height) return;
+  const sw = Math.max(1, Math.round(glCanvas.width  * SAMPLE_SCALE));
+  const sh = Math.max(1, Math.round(glCanvas.height * SAMPLE_SCALE));
+  edgeSampleCanvas.width  = sw;
+  edgeSampleCanvas.height = sh;
+  edgeSampleCtx.drawImage(glCanvas, 0, 0, sw, sh);
+  let imgData;
+  try { imgData = edgeSampleCtx.getImageData(0,0,sw,sh); } catch(e) { return; }
+  const pix    = imgData.data;
+  const lumNow = new Float32Array(sw * sh);
+  for (let i = 0; i < sw*sh; i++) {
+    const b = i*4;
+    lumNow[i] = (pix[b]*0.299 + pix[b+1]*0.587 + pix[b+2]*0.114) / 255;
+  }
+  const visFactor    = 0.5 + (visSensitivity-1) * (1.5/9.0);
+  const edgeThresh   = Math.max(0.02, 0.11/visFactor);
+  const motionThresh = Math.max(0.01, 0.07/visFactor);
+  const pool = [];
+  if (prevLumData && prevLumData.length === lumNow.length) {
+    for (let py=1; py<sh-1; py++) {
+      for (let px=1; px<sw-1; px++) {
+        const idx    = py*sw+px;
+        const edge   = lumNow[idx];
+        const motion = Math.abs(lumNow[idx] - prevLumData[idx]);
+        if (edge > edgeThresh && motion > motionThresh) {
+          pool.push({ x:(px/sw)*W, y:(py/sh)*H, strength:edge*motion });
+        }
+      }
+    }
+  }
+  prevLumData   = lumNow;
+  edgePixelPool = pool;
+}
+
+// ── Dust spawner ────────────────────────────────────────
+function spawnDust(audio) {
+  if (!micEnabled || audio.volume < 0.018 || edgePixelPool.length === 0) return;
+  const vol   = audio.volume;
+  const bass  = audio.bass;
+  const high  = audio.high;
+  const count = Math.floor(vol*55 + bass*28 + high*18);
+  for (let i = 0; i < count; i++) {
+    const p = edgePixelPool[Math.floor(Math.random() * edgePixelPool.length)];
+    if (!p) continue;
+    const jitter   = 2 + vol*5;
+    const x        = p.x + (Math.random()-0.5)*jitter;
+    const y        = p.y + (Math.random()-0.5)*jitter;
+    const angle    = Math.random() * Math.PI*2;
+    const speed    = 0.06 + Math.random()*(0.35 + vol*0.7);
+    const baseHue  = bass > 0.45 ? 25+Math.random()*35 : high > 0.45 ? 170+Math.random()*55 : 260+Math.random()*55;
+    const r        = 0.25 + Math.random()*(0.9 + vol*1.6);
+    const brightness = 0.52 + vol*0.48;
+    dustParts.push({
+      x, y,
+      vx: Math.cos(angle)*speed,
+      vy: Math.sin(angle)*speed - 0.12,
+      r, life: 0.5+Math.random()*0.5,
+      decay: 0.011+Math.random()*0.020,
+      hue: (baseHue+Math.random()*20)%360,
+      brightness,
+      twinklePhase: Math.random()*Math.PI*2,
+      twinkleSpeed: 0.07+Math.random()*0.13,
+    });
+  }
+  if (dustParts.length > 3500) dustParts.splice(0, dustParts.length-3500);
+}
+
+// ── Render loop ─────────────────────────────────────────
+function render(timestamp) {
+  requestAnimationFrame(render);
+  const frameBudget = 1000 / targetFPS;
+  if (timestamp - lastFrameTime < frameBudget - 1) return;
+  lastFrameTime = timestamp;
+  if (videoEl.readyState < 2) return;
+
+  const W  = mainCanvas.width,  H  = mainCanvas.height;
+  const vW = videoEl.videoWidth  || W;
+  const vH = videoEl.videoHeight || H;
+  const audio    = getAudio();
+  const vol      = audio.volume;
+  const isFront  = (facingMode === 'user');
+  const visBoost = 0.5 + (visSensitivity-1) * (1.5/9.0);
+
+  // GPU Sobel
+  glCanvas.width  = vW;
+  glCanvas.height = vH;
+  gl.viewport(0,0,vW,vH);
+  gl.uniform2f(uRes,      vW, vH);
+  gl.uniform1i(uTex,      0);
+  gl.uniform1i(uMode,     colorMode);
+  gl.uniform1i(uMirror,   isFront ? 1 : 0);
+  gl.uniform1f(uVisBoost, visBoost);
+  gl.bindTexture(gl.TEXTURE_2D, vt);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, videoEl);
+  gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+  updateEdgePool(W, H);
+
+  createImageBitmap(glCanvas).then(bm => {
+    trailBuffer.push(bm);
+    if (trailBuffer.length > TRAIL_FRAMES) {
+      const old = trailBuffer.shift();
+      if (old.close) old.close();
+    }
+  });
+
+  // Fade
+  ctx2d.fillStyle = `rgba(0,0,0,${0.20 + vol*0.08})`;
+  ctx2d.fillRect(0,0,W,H);
+
+  // Draw trails with optional software zoom
+  const doSoftZoom = zoomLevel > 1.0;
+  const tl = trailBuffer.length;
+  for (let i = 0; i < tl; i++) {
+    const t     = i / Math.max(tl-1, 1);
+    const alpha = Math.pow(t, 1.5) * (0.6 + vol*0.4);
+    const blur  = (1-t) * (1.2 + vol*2.0);
+    ctx2d.save();
+    ctx2d.globalAlpha = alpha;
+    ctx2d.filter = blur > 0.5 ? `blur(${blur.toFixed(1)}px)` : 'none';
+    if (doSoftZoom) {
+      const offX = (W - W*zoomLevel) / 2;
+      const offY = (H - H*zoomLevel) / 2;
+      ctx2d.drawImage(trailBuffer[i], offX, offY, W*zoomLevel, H*zoomLevel);
+    } else {
+      ctx2d.drawImage(trailBuffer[i], 0, 0, W, H);
+    }
+    ctx2d.restore();
+  }
+
+  // Dust
+  spawnDust(audio);
+  for (let i = dustParts.length-1; i >= 0; i--) {
+    const p = dustParts[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.96; p.vy *= 0.96;
+    p.life -= p.decay; p.r *= 0.984;
+    p.twinklePhase += p.twinkleSpeed;
+    if (p.life <= 0 || p.r < 0.08) { dustParts.splice(i,1); continue; }
+    const twinkle = 0.72 + 0.28*Math.sin(p.twinklePhase);
+    const alpha   = p.life * twinkle * 0.90;
+    const [pr,pg,pb] = hslToRgb(p.hue/360, 0.95, p.brightness);
+    ctx2d.save();
+    ctx2d.globalAlpha = alpha;
+    ctx2d.shadowBlur  = p.r * (3 + p.life*4);
+    ctx2d.shadowColor = `hsl(${p.hue},100%,${Math.round(p.brightness*100)}%)`;
+    ctx2d.fillStyle   = `rgb(${pr},${pg},${pb})`;
+    ctx2d.beginPath(); ctx2d.arc(p.x,p.y,p.r,0,Math.PI*2); ctx2d.fill();
+    ctx2d.restore();
+  }
+}
+
+// ── HSL → RGB ──────────────────────────────────────────
+function hslToRgb(h,s,l) {
+  let r,g,b;
+  if (s===0) { r=g=b=l; }
+  else {
+    const q=l<0.5?l*(1+s):l+s-l*s, p=2*l-q;
+    r=h2(p,q,h+1/3); g=h2(p,q,h); b=h2(p,q,h-1/3);
+  }
+  return [Math.round(r*255),Math.round(g*255),Math.round(b*255)];
+}
+function h2(p,q,t) {
+  if(t<0)t+=1; if(t>1)t-=1;
+  if(t<1/6) return p+(q-p)*6*t;
+  if(t<1/2) return q;
+  if(t<2/3) return p+(q-p)*(2/3-t)*6;
+  return p;
+}
+
+// ── Button handlers ─────────────────────────────────────
+launchBtn.addEventListener('click', async () => {
+  cancelAnimationFrame(bgAnimId);
+  home.classList.add('fade-out');
+  setTimeout(() => { home.style.display = 'none'; }, 800);
+  appDiv.classList.add('active');
+  await startCamera();
+  if (micEnabled) await startMic();
+  enterFullscreen();
+  requestAnimationFrame(render);
+});
+
+camToggle.addEventListener('click', () => {
+  facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  cameraIndex = 0; prevLumData = null; edgePixelPool = [];
+  startCamera();
+});
+
+lensCycleBtn.addEventListener('click', () => {
+  prevLumData = null; edgePixelPool = [];
+  cycleCamera();
+});
+
+audioToggle.addEventListener('click', async () => {
+  micEnabled = !micEnabled; updateMicBtn();
+  if (micEnabled) { if (!analyser) await startMic(); }
+  else vuBars.forEach(b => b.style.background = 'rgba(0,229,204,0.1)');
+});
+
+torchToggle.addEventListener('click', toggleTorch);
+fsBtn.addEventListener('click', toggleFullscreen);
+
+recBtn.addEventListener('click', () => {
+  isRecording ? stopRecording() : startRecording();
+});
+
+// SAVE = snapshot PNG (instant, no recording needed)
+saveBtn.addEventListener('click', saveSnapshot);
+</script>
+</body>
+</html>
